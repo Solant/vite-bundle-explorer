@@ -1,5 +1,26 @@
 import type { BuildStats, Chunk } from '@vite-bundle-explorer/shared';
-import { type WebpackPluginInstance } from 'webpack';
+import { type KnownStatsModule, type StatsModuleReason, type WebpackPluginInstance } from 'webpack';
+
+const SYNTHETIC_MODULE_PREFIX = 'webpack/runtime';
+const SYNTHETIC_MODULE_TYPES = ['runtime'];
+function isVirtualModule(mod: KnownStatsModule): boolean {
+  return mod.identifier?.startsWith(SYNTHETIC_MODULE_PREFIX) || SYNTHETIC_MODULE_TYPES.includes(mod.moduleType ?? '');
+}
+
+function getModuleName(mod: KnownStatsModule): string {
+  const { identifier, moduleType } = mod;
+  if (!identifier || !moduleType) return '';
+
+  // identifier is "javascript/esm|/full/path/to/module.js"
+  if (identifier?.startsWith(moduleType)) {
+    return identifier.slice(moduleType.length + 1);
+  }
+  // synthetic module like "webpack/runtime/define property getters"
+  return identifier;
+}
+function getModuleNameByReason(reason: StatsModuleReason): string {
+  return reason.moduleIdentifier?.split('|')[1] ?? '';
+}
 
 export function statsPlugin(): WebpackPluginInstance {
   return {
@@ -11,8 +32,9 @@ export function statsPlugin(): WebpackPluginInstance {
 
         const moduleFileNames: string[] = [];
         for (const mod of jsonStats.modules ?? []) {
-          if (mod.name && !moduleFileNames.includes(mod.name)) {
-            moduleFileNames.push(mod.name);
+          const name = getModuleName(mod);
+          if (name !== '' && !moduleFileNames.includes(name)) {
+            moduleFileNames.push(name);
           }
         }
 
@@ -33,14 +55,17 @@ export function statsPlugin(): WebpackPluginInstance {
           namedChunks.set(chunkId!, c);
 
           for (const mod of chunk.modules ?? []) {
-            const index = moduleFileNames.indexOf(mod.name?.toString() ?? '');
+            const index = moduleFileNames.indexOf(getModuleName(mod));
             if (index !== -1) {
-              c.modules.push({ fileNameIndex: index, renderedLength: mod.size ?? 0 });
+              c.modules.push({
+                fileNameIndex: index,
+                renderedLength: mod.size ?? 0,
+                virtual: isVirtualModule(mod) || undefined,
+              });
             }
 
             const sources = mod.reasons
-              ?.map((r) => r.moduleName)
-              .map((n) => moduleFileNames.indexOf(n ?? ''))
+              ?.map((r) => moduleFileNames.indexOf(getModuleNameByReason(r)))
               .filter((i) => i !== -1);
 
             for (const s of sources ?? []) {
