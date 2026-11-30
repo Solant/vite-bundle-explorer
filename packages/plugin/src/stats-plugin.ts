@@ -1,17 +1,15 @@
-/* eslint-disable no-console */
-import { join } from 'node:path';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
-import fs from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { isBuiltin } from 'node:module';
 
 import { type Plugin } from 'vite';
-import { type BuildStats, type Chunk, getBundleOverview } from '@vite-bundle-explorer/shared';
+import { type BuildStats, type Chunk } from '@vite-bundle-explorer/shared';
+
+import { writeStats } from './writer';
+import { checkStats } from './checker';
+import type { Logger } from './logger';
 
 const compress = promisify(gzip);
-
-const REPORT_DIR_NAME = 'bundle-report';
 
 function upsertNodeIndex(nodes: string[], item: string): number {
   const index = nodes.indexOf(item);
@@ -29,10 +27,7 @@ interface StatsPluginOptions {
 }
 
 export function statsPlugin(options?: StatsPluginOptions) {
-  const emitHtml = options?.emitHtml ?? true;
-  const emitJson = options?.emitJson ?? false;
   const check = options?.check ?? true;
-  const failOnWarning = options?.failOnWarning ?? false;
 
   const root = process.cwd();
   const outDir: string = '';
@@ -150,60 +145,30 @@ export function statsPlugin(options?: StatsPluginOptions) {
       }
     },
     async closeBundle(error) {
+      const logger: Logger = {
+        info: this.info,
+        warn: this.warn,
+      };
+
       if (!enabled || error) {
         return;
       }
       // prevent this hook from being called again for a different format
       enabled = false;
 
-      // create a target directory
-      const target = join(root, options?.reportDirectoryName ?? REPORT_DIR_NAME);
-      try {
-        const stat = await fs.stat(target);
-        if (stat.isDirectory()) {
-          await fs.rm(target, { recursive: true });
-        }
-      } catch { /* empty */ }
-
-      await fs.mkdir(target);
-
-      if (emitHtml) {
-        const source = join(fileURLToPath(import.meta.url), '..', '..', 'dist-ui');
-        const names = await fs.readdir(source);
-
-        await Promise.all(
-          names.map((name) => fs.cp(join(source, name), join(target, name), { recursive: true })),
-        );
-
-        let html = await fs.readFile(join(target, 'index.html'), 'utf-8');
-        html = html.replace('%BUNDLE_STATS%', JSON.stringify(stats).replaceAll("'", "\\'"));
-        await fs.writeFile(join(target, 'index.html'), html);
-      }
-
-      if (emitJson) {
-        await fs.writeFile(join(target, 'stats.json'), JSON.stringify(stats, null, 2));
-      }
-
-      console.log(`Bundle stats saved to ${target}`);
-      if (emitHtml) {
-        console.log(`Run "npx vite-bundle-explorer ${target}" to view the stats`);
-      }
+      await writeStats(stats, {
+        reportDirectoryName: options?.reportDirectoryName,
+        root,
+        emitHtml: options?.emitHtml,
+        emitJson: options?.emitJson,
+        logger,
+      });
 
       if (check) {
-        const report = getBundleOverview(stats);
-        if (report.duplicatedDependencies.length > 0) {
-          this.warn('Output bundle has duplicated dependencies');
-          for (const dep of report.duplicatedDependencies) {
-            this.warn(`- ${dep.name} has ${dep.count} different versions`);
-          }
-        }
-
-        if (failOnWarning && report.hasWarnings) {
-          throw new Error(
-            // eslint-disable-next-line vue/max-len
-            '[plugin stats-plugin] Cancelling build due to failOnWarning option. Check [plugin stats-plugin] warnings for more details.',
-          );
-        }
+        checkStats(stats, {
+          failOnWarning: options?.failOnWarning,
+          logger,
+        });
       }
     },
   };
