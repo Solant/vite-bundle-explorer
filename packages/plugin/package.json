@@ -18,6 +18,10 @@
     "./esbuild": {
       "import": "./dist/esbuild.mjs",
       "types": "./dist/esbuild.d.mts"
+    },
+    "./webpack": {
+      "import": "./dist/webpack.mjs",
+      "types": "./dist/webpack.d.mts"
     }
   },
   "keywords": [],

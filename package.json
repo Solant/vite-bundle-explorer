@@ -48,6 +48,10 @@
     "./plugin/esbuild": {
       "types": "./dist-plugin/esbuild.d.mts",
       "import": "./dist-plugin/esbuild.mjs"
+    },
+    "./plugin/webpack": {
+      "types": "./dist-plugin/webpack.d.mts",
+      "import": "./dist-plugin/webpack.mjs"
     }
   },
   "files": [
