@@ -1,14 +1,14 @@
 import { getBundleOverview, type BuildStats } from '@vite-bundle-explorer/shared';
 
-import { createLogger, type Logger } from './logger';
+import type { Logger } from './logger';
 
 interface CheckStatsOptions {
   failOnWarning?: boolean;
-  logger?: Logger;
+  logger: Logger;
 }
 export function checkStats(stats: BuildStats, options: CheckStatsOptions) {
   const failOnWarning = options?.failOnWarning ?? false;
-  const logger = options?.logger ?? createLogger();
+  const { logger } = options;
 
   const report = getBundleOverview(stats);
   if (report.duplicatedDependencies.length > 0) {
@@ -21,7 +21,7 @@ export function checkStats(stats: BuildStats, options: CheckStatsOptions) {
   if (failOnWarning && report.hasWarnings) {
     throw new Error(
       // eslint-disable-next-line vue/max-len
-      '[plugin stats-plugin] Cancelling build due to failOnWarning option. Check [plugin stats-plugin] warnings for more details.',
+      '[plugin esbuild-stats-plugin] Cancelling build due to failOnWarning option. Check [plugin esbuild-stats-plugin] warnings for more details.',
     );
   }
 }

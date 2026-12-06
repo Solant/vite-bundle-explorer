@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 import { join } from 'node:path';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -8,6 +7,8 @@ import { isBuiltin } from 'node:module';
 
 import { type Plugin } from 'esbuild';
 import { type BuildStats, type Chunk, getBundleOverview } from '@vite-bundle-explorer/shared';
+
+import { consoleLogger } from './logger';
 
 const compress = promisify(gzip);
 
@@ -46,12 +47,14 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
   const check = options?.check ?? true;
   const failOnWarning = options?.failOnWarning ?? false;
 
+  const logger = consoleLogger;
+
   return {
     name: 'esbuild-stats-plugin',
     setup(build) {
       const version = versionToNumber(build.esbuild.version);
       if (version === undefined) {
-        console.warn('[vite-bundle-explorer] Unknown esbuild version, compatibility unknown');
+        logger.warn('[vite-bundle-explorer] Unknown esbuild version, compatibility unknown');
       } else if (version < SUPPORTED_VERSION) {
         throw new Error('[vite-bundle-explorer] Unsupported esbuild version, version 0.9.0 or higher is required');
       }
@@ -93,7 +96,7 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
 
             const target = stats.moduleFileNames.indexOf(imp.path);
             if (target === -1) {
-              console.warn(`[vite-bundle-explorer] Could not find target for ${imp.path}`);
+              logger.warn(`[vite-bundle-explorer] Could not find target for ${imp.path}`);
             } else {
               edges.add(`${source},${target}`);
             }
@@ -165,17 +168,17 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
           await fs.writeFile(join(target, 'stats.json'), JSON.stringify(stats, null, 2));
         }
 
-        console.log(`Bundle stats saved to ${target}`);
+        logger.info(`Bundle stats saved to ${target}`);
         if (emitHtml) {
-          console.log(`Run "npx vite-bundle-explorer ${target}" to view the stats`);
+          logger.info(`Run "npx vite-bundle-explorer ${target}" to view the stats`);
         }
 
         if (check) {
           const report = getBundleOverview(stats);
           if (report.duplicatedDependencies.length > 0) {
-            console.warn('Output bundle has duplicated dependencies');
+            logger.warn('Output bundle has duplicated dependencies');
             for (const dep of report.duplicatedDependencies) {
-              console.warn(`- ${dep.name} has ${dep.count} different versions`);
+              logger.warn(`- ${dep.name} has ${dep.count} different versions`);
             }
           }
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { BuildStats } from '@vite-bundle-explorer/shared';
 
-import { createLogger, type Logger } from './logger';
+import type { Logger } from './logger';
 
 const REPORT_DIR_NAME = 'bundle-report';
 
@@ -13,16 +13,14 @@ interface WriteStatsOptions {
   root: string;
   emitHtml?: boolean;
   emitJson?: boolean;
-  logger?: Logger;
+  logger: Logger;
 }
 
 export async function writeStats(stats: BuildStats, options: WriteStatsOptions) {
-  const logger = options.logger ?? createLogger();
-
   const reportDirectoryName = options.reportDirectoryName ?? REPORT_DIR_NAME;
   const emitHtml = options.emitHtml ?? true;
   const emitJson = options.emitJson ?? false;
-  const { root } = options;
+  const { root, logger } = options;
 
   // create a target directory
   const target = join(root, reportDirectoryName);
