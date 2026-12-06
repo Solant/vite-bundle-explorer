@@ -8,7 +8,7 @@ import { isBuiltin } from 'node:module';
 import { type Plugin } from 'esbuild';
 import { type BuildStats, type Chunk, getBundleOverview } from '@vite-bundle-explorer/shared';
 
-import { consoleLogger } from './logger';
+import { consoleLogger } from './lib/logger';
 
 const compress = promisify(gzip);
 

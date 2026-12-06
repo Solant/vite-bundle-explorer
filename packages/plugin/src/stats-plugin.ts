@@ -5,9 +5,9 @@ import { isBuiltin } from 'node:module';
 import { type Plugin } from 'vite';
 import { type BuildStats, type Chunk } from '@vite-bundle-explorer/shared';
 
-import { writeStats } from './writer';
-import { checkStats } from './checker';
-import type { Logger } from './logger';
+import { writeStats } from './lib/writer';
+import { checkStats } from './lib/checker';
+import type { Logger } from './lib/logger';
 
 const compress = promisify(gzip);
 
