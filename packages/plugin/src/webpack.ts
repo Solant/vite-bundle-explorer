@@ -1,5 +1,9 @@
 import type { BuildStats, Chunk } from '@vite-bundle-explorer/shared';
-import { type KnownStatsModule, type StatsModuleReason, type WebpackPluginInstance } from 'webpack';
+import type { KnownStatsModule, StatsModuleReason, WebpackPluginInstance } from 'webpack';
+
+import { consoleLogger } from './lib/logger';
+import { writeStats } from './lib/writer';
+import { checkStats } from './lib/checker';
 
 const SYNTHETIC_MODULE_PREFIX = 'webpack/runtime';
 const SYNTHETIC_MODULE_TYPES = ['runtime'];
@@ -22,10 +26,20 @@ function getModuleNameByReason(reason: StatsModuleReason): string {
   return reason.moduleIdentifier?.split('|')[1] ?? '';
 }
 
-export function statsPlugin(): WebpackPluginInstance {
+interface WebpackStatsPluginOptions {
+  reportDirectoryName?: string;
+  emitHtml?: boolean;
+  emitJson?: boolean;
+  check?: boolean;
+  failOnWarning?: boolean;
+}
+
+export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginInstance {
+  const logger = consoleLogger;
+
   return {
     apply(compiler): void {
-      compiler.hooks.done.tap('StatsPlugin', (stats) => {
+      compiler.hooks.done.tapPromise('StatsPlugin', async (stats) => {
         const jsonStats = stats.toJson();
 
         const edges = new Set<string>();
@@ -86,7 +100,22 @@ export function statsPlugin(): WebpackPluginInstance {
             }),
           },
         };
-        console.log(buildStats);
+
+        const root = process.cwd();
+        await writeStats(buildStats, {
+          reportDirectoryName: options?.reportDirectoryName,
+          root,
+          emitHtml: options?.emitHtml,
+          emitJson: options?.emitJson,
+          logger,
+        });
+
+        if (options?.check) {
+          checkStats(buildStats, {
+            logger,
+            failOnWarning: options?.failOnWarning,
+          });
+        }
       });
     },
   };
