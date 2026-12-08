@@ -36,9 +36,13 @@ it('should webpack', { timeout: Infinity }, async () => {
 it('should report edges of modules concatenated in production', { timeout: Infinity }, async () => {
   const reportDirectoryName = 'bundle-report-webpack-prod';
   await runWebpack({
-    entry: './fixture/index.ts',
+    entry: {
+      main: './fixture/index.ts',
+      builtin: './fixture/builtin.ts',
+    },
     mode: 'production',
-    optimization: { minimize: false },
+    // externalizes node builtins as external node-commonjs "<name>" modules
+    target: 'node',
     output: {
       path: resolvePath('dist-webpack'),
       // keeps the entry exports alive, otherwise production tree-shakes the whole fixture
@@ -58,7 +62,7 @@ it('should report edges of modules concatenated in production', { timeout: Infin
   );
   const names = stats.moduleFileNames;
 
-  expect(stats.entryPoints).toEqual(['main.js']);
+  expect(stats.entryPoints).toEqual(['main.js', 'builtin.js']);
   const edges = stats.importGraph.edges.map(([source, target]) => [names[source], names[target]]);
   function hasEdge(source: string, target: string): boolean {
     return edges.some(([from, to]) => from.endsWith(source) && to.endsWith(target));
@@ -85,4 +89,8 @@ it('should report edges of modules concatenated in production', { timeout: Infin
     expect(listed.filter((n) => n.endsWith(`fixture/${file}`))).toHaveLength(1);
   }
   expect((chunk?.modules ?? []).every((m) => m.renderedLength > 0)).toBe(true);
+
+  expect(hasEdge('fixture/builtin.ts', 'node:util')).toBe(true);
+  expect(stats.builtInModules).toEqual([names.indexOf('node:util')]);
+  expect(names.filter((n) => n.startsWith('external '))).toHaveLength(0);
 });

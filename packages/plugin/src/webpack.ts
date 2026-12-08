@@ -1,3 +1,4 @@
+import { isBuiltin } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -17,6 +18,8 @@ const SYNTHETIC_MODULE_TYPES = ['runtime'];
 // webpack appends the concatenation key to identifiers of concatenated module roots,
 // e.g. "javascript/esm|/abs/src/index.js|e29b503923a1b313fff2c8cb433f963c"
 const CONCATENATED_MODULE_HASH = /\|[0-9a-f]{32}$/;
+// node builtins externalized by webpack, e.g. external node-commonjs "node:fs"
+const EXTERNAL_MODULE_NAME = /^external node-commonjs "(.+)"$/;
 
 function isVirtualModule(mod: KnownStatsModule): boolean {
   return mod.identifier?.startsWith(SYNTHETIC_MODULE_PREFIX) || SYNTHETIC_MODULE_TYPES.includes(mod.moduleType ?? '');
@@ -37,7 +40,8 @@ function getModuleName(mod: KnownStatsModule): string {
   const name = identifier.startsWith(`${moduleType}|`)
     ? identifier.slice(moduleType.length + 1)
     : identifier;
-  return stripConcatenatedModuleHash(name);
+  const external = EXTERNAL_MODULE_NAME.exec(name);
+  return external ? external[1] : stripConcatenatedModuleHash(name);
 }
 
 function getModuleNameByReason(reason: StatsModuleReason): string {
@@ -80,10 +84,17 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
         const edges = new Set<string>();
 
         const moduleFileNames: string[] = [];
+        const builtInModules: number[] = [];
         for (const mod of jsonStats.modules ?? []) {
           const name = getModuleName(mod);
-          if (name !== '' && !moduleFileNames.includes(name)) {
-            moduleFileNames.push(name);
+          if (name === '' || moduleFileNames.includes(name)) {
+            // eslint-disable-next-line no-continue
+            continue;
+          }
+
+          const index = moduleFileNames.push(name) - 1;
+          if (isBuiltin(name)) {
+            builtInModules.push(index);
           }
         }
 
@@ -170,7 +181,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
         const buildStats: BuildStats = {
           entryPoints: Object.values(jsonStats.entrypoints ?? {}).map((e) => e.assets?.at(0)?.name ?? ''),
           moduleFileNames,
-          builtInModules: [],
+          builtInModules,
           chunks: Array.from(namedChunks.values()),
           importGraph: {
             edges: Array.from(edges.values()).map((e) => {
