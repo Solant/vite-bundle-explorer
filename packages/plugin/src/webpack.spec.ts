@@ -14,7 +14,13 @@ it('should webpack', { timeout: Infinity }, async () => {
       mode: 'development',
       resolve: { extensions: ['.ts'] },
       output: { path: resolvePath('dist-webpack') },
-      plugins: [statsPlugin()],
+      plugins: [
+        statsPlugin({
+          reportDirectoryName: 'bundle-report-webpack',
+          emitHtml: false,
+          emitJson: true,
+        }),
+      ],
     },
     (error) => (error ? reject(error) : resolve()),
   );

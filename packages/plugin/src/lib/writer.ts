@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,42 @@ interface WriteStatsOptions {
   logger: Logger;
 }
 
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await fs.stat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+// dist-ui ships next to dist-plugin in the published package; in the workspace it
+// lives in the viewer package (built output or source run)
+const UI_DIR_CANDIDATES = [
+  ['..', 'dist-ui'],
+  [
+    '..',
+    '..',
+    'viewer',
+    'dist-ui',
+  ],
+  [
+    '..',
+    '..',
+    '..',
+    'viewer',
+    'dist-ui',
+  ],
+] as const;
+
+async function resolveUiDir(moduleDir: string): Promise<string> {
+  for (const parts of UI_DIR_CANDIDATES) {
+    const candidate = join(moduleDir, ...parts);
+    // eslint-disable-next-line no-await-in-loop
+    if (await isDirectory(candidate)) return candidate;
+  }
+  throw new Error(`Bundle explorer UI assets not found relative to ${moduleDir}`);
+}
+
 export async function writeStats(stats: BuildStats, options: WriteStatsOptions) {
   const reportDirectoryName = options.reportDirectoryName ?? REPORT_DIR_NAME;
   const emitHtml = options.emitHtml ?? true;
@@ -28,7 +64,7 @@ export async function writeStats(stats: BuildStats, options: WriteStatsOptions) 
   await fs.mkdir(target, { recursive: true });
 
   if (emitHtml) {
-    const source = join(fileURLToPath(import.meta.url), '..', '..', 'dist-ui');
+    const source = await resolveUiDir(dirname(fileURLToPath(import.meta.url)));
     const names = await fs.readdir(source);
 
     await Promise.all(

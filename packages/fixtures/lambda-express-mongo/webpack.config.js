@@ -13,5 +13,9 @@ export default {
   optimization: {
     minimize: false,
   },
-  plugins: [statsPlugin()],
+  plugins: [statsPlugin({
+    reportDirectoryName: 'bundle-report-webpack',
+    emitHtml: false,
+    emitJson: true,
+  })],
 };
