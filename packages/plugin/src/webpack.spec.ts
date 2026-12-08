@@ -1,29 +1,88 @@
+import { readFile } from 'node:fs/promises';
 import { resolve as resolvePath } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
+import type { BuildStats } from '@vite-bundle-explorer/shared';
 import webpack from 'webpack';
-import { it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { statsPlugin } from './webpack';
 
-it('should webpack', { timeout: Infinity }, async () => {
+function runWebpack(config: webpack.Configuration): Promise<void> {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
+  webpack(config, (error) => (error ? reject(error) : resolve()));
+  return promise;
+}
 
-  webpack(
-    {
-      entry: './fixture/index.ts',
-      mode: 'development',
-      resolve: { extensions: ['.ts'] },
-      output: { path: resolvePath('dist-webpack') },
-      plugins: [
-        statsPlugin({
-          reportDirectoryName: 'bundle-report-webpack',
-          emitHtml: false,
-          emitJson: true,
-        }),
-      ],
+it('should webpack', { timeout: Infinity }, async () => {
+  await runWebpack({
+    entry: './fixture/index.ts',
+    mode: 'development',
+    resolve: { extensions: ['.ts'] },
+    output: { path: resolvePath('dist-webpack') },
+    plugins: [
+      statsPlugin({
+        reportDirectoryName: 'bundle-report-webpack',
+        emitHtml: false,
+        emitJson: true,
+      }),
+    ],
+  });
+});
+
+// production concatenates the fixture modules into "fixture/index.ts + 3 modules",
+// so the edges below are only visible through the nested module list; the stats
+// preset must also not affect what the plugin manages to extract
+it('should report edges of modules concatenated in production', { timeout: Infinity }, async () => {
+  const reportDirectoryName = 'bundle-report-webpack-prod';
+  await runWebpack({
+    entry: './fixture/index.ts',
+    mode: 'production',
+    optimization: { minimize: false },
+    output: {
+      path: resolvePath('dist-webpack'),
+      // keeps the entry exports alive, otherwise production tree-shakes the whole fixture
+      library: { type: 'commonjs2' },
     },
-    (error) => (error ? reject(error) : resolve()),
-  );
+    plugins: [
+      statsPlugin({
+        reportDirectoryName,
+        emitHtml: false,
+        emitJson: true,
+      }),
+    ],
+  });
 
-  await promise;
+  const stats: BuildStats = JSON.parse(
+    await readFile(`${reportDirectoryName}/stats.json`, 'utf8'),
+  );
+  const names = stats.moduleFileNames;
+
+  expect(stats.entryPoints).toEqual(['main.js']);
+  const edges = stats.importGraph.edges.map(([source, target]) => [names[source], names[target]]);
+  function hasEdge(source: string, target: string): boolean {
+    return edges.some(([from, to]) => from.endsWith(source) && to.endsWith(target));
+  }
+  expect(hasEdge('fixture/index.ts', 'fixture/foo.ts')).toBe(true);
+  expect(hasEdge('fixture/foo.ts', 'fixture/bar.ts')).toBe(true);
+  expect(hasEdge('fixture/foo.ts', 'fixture/baz.ts')).toBe(true);
+  expect(hasEdge('fixture/foo.ts', 'fixture/legacy.cjs')).toBe(true);
+  expect(hasEdge('fixture/bar.ts', 'fixture/legacy.cjs')).toBe(true);
+
+  const chunk = stats.chunks.find((c) => c.fileName === 'main.js');
+  const emitted = await readFile(resolvePath('dist-webpack', 'main.js'));
+  expect(chunk?.minifiedLength).toBe(emitted.length);
+  expect(chunk?.compressedLength).toBe(gzipSync(emitted).length);
+
+  const listed = (chunk?.modules ?? []).map((m) => names[m.fileNameIndex]);
+  for (const file of [
+    'index.ts',
+    'foo.ts',
+    'bar.ts',
+    'baz.ts',
+    'legacy.cjs',
+  ]) {
+    expect(listed.filter((n) => n.endsWith(`fixture/${file}`))).toHaveLength(1);
+  }
+  expect((chunk?.modules ?? []).every((m) => m.renderedLength > 0)).toBe(true);
 });

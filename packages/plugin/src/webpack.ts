@@ -1,3 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
+
 import type { BuildStats, Chunk } from '@vite-bundle-explorer/shared';
 import type { KnownStatsModule, StatsModuleReason, WebpackPluginInstance } from 'webpack';
 
@@ -5,10 +10,23 @@ import { consoleLogger } from './lib/logger';
 import { writeStats } from './lib/writer';
 import { checkStats } from './lib/checker';
 
+const compress = promisify(gzip);
+
 const SYNTHETIC_MODULE_PREFIX = 'webpack/runtime';
 const SYNTHETIC_MODULE_TYPES = ['runtime'];
+// webpack appends the concatenation key to identifiers of concatenated module roots,
+// e.g. "javascript/esm|/abs/src/index.js|e29b503923a1b313fff2c8cb433f963c"
+const CONCATENATED_MODULE_HASH = /\|[0-9a-f]{32}$/;
+
 function isVirtualModule(mod: KnownStatsModule): boolean {
   return mod.identifier?.startsWith(SYNTHETIC_MODULE_PREFIX) || SYNTHETIC_MODULE_TYPES.includes(mod.moduleType ?? '');
+}
+
+// module names are derived from identifiers in two shapes: the module's own
+// "javascript/esm|/full/path/to/module.js" and the issuer path recorded in a reason,
+// which may lack the module-type segment; both must normalize to the same name
+function stripConcatenatedModuleHash(name: string): string {
+  return name.replace(CONCATENATED_MODULE_HASH, '');
 }
 
 function getModuleName(mod: KnownStatsModule): string {
@@ -16,14 +34,21 @@ function getModuleName(mod: KnownStatsModule): string {
   if (!identifier || !moduleType) return '';
 
   // identifier is "javascript/esm|/full/path/to/module.js"
-  if (identifier?.startsWith(moduleType)) {
-    return identifier.slice(moduleType.length + 1);
-  }
-  // synthetic module like "webpack/runtime/define property getters"
-  return identifier;
+  const name = identifier.startsWith(`${moduleType}|`)
+    ? identifier.slice(moduleType.length + 1)
+    : identifier;
+  return stripConcatenatedModuleHash(name);
 }
+
 function getModuleNameByReason(reason: StatsModuleReason): string {
-  return reason.moduleIdentifier?.split('|')[1] ?? '';
+  const identifier = reason.moduleIdentifier;
+  if (!identifier) return '';
+
+  // modules concatenated into another module appear as bare paths without the
+  // module-type segment, so strip only the leading segment when present
+  const separatorIndex = identifier.indexOf('|');
+  const name = separatorIndex === -1 ? identifier : identifier.slice(separatorIndex + 1);
+  return stripConcatenatedModuleHash(name);
 }
 
 interface WebpackStatsPluginOptions {
@@ -40,7 +65,17 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
   return {
     apply(compiler): void {
       compiler.hooks.done.tapPromise('StatsPlugin', async (stats) => {
-        const jsonStats = stats.toJson();
+        // explicit options: nested modules and reasons are what edges are built from,
+        // and they must be requested regardless of the webpack version defaults
+        const jsonStats = stats.toJson({
+          ids: true,
+          chunks: true,
+          entrypoints: true,
+          modules: true,
+          chunkModules: true,
+          nestedModules: true,
+          reasons: true,
+        });
 
         const edges = new Set<string>();
 
@@ -52,10 +87,28 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
           }
         }
 
+        function collectEdges(mod: KnownStatsModule, index: number): void {
+          for (const reason of mod.reasons ?? []) {
+            const source = moduleFileNames.indexOf(getModuleNameByReason(reason));
+            if (source !== -1) {
+              edges.add(`${source},${index}`);
+            }
+          }
+
+          // modules concatenated into `mod` (reported as "src/index.js + 42 modules")
+          // carry their own reasons; their edges are only reachable through this list
+          for (const inner of mod.modules ?? []) {
+            const innerIndex = moduleFileNames.indexOf(getModuleName(inner));
+            if (innerIndex !== -1) {
+              collectEdges(inner, innerIndex);
+            }
+          }
+        }
+
         const namedChunks = new Map<string, Chunk>();
         for (const chunk of jsonStats.chunks ?? []) {
           const chunkId = chunk.id?.toString();
-          if (chunk === undefined) {
+          if (chunkId === undefined) {
             // eslint-disable-next-line no-continue
             continue;
           }
@@ -66,25 +119,51 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
             minifiedLength: 0,
             compressedLength: 0,
           };
-          namedChunks.set(chunkId!, c);
+          namedChunks.set(chunkId, c);
 
           for (const mod of chunk.modules ?? []) {
             const index = moduleFileNames.indexOf(getModuleName(mod));
-            if (index !== -1) {
+            if (index === -1) {
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+
+            // a concatenated module ("src/index.js + 42 modules") reports the
+            // combined size; emit the nested modules instead so that every module
+            // keeps its own size and the chunk lists one module per file
+            const nested = mod.modules;
+            const listed = nested && nested.length > 0 ? nested : [mod];
+            for (const inner of listed) {
+              const innerIndex = moduleFileNames.indexOf(getModuleName(inner));
+              if (innerIndex === -1) {
+                // eslint-disable-next-line no-continue
+                continue;
+              }
+
               c.modules.push({
-                fileNameIndex: index,
-                renderedLength: mod.size ?? 0,
-                virtual: isVirtualModule(mod) || undefined,
+                fileNameIndex: innerIndex,
+                renderedLength: inner.size ?? 0,
+                virtual: isVirtualModule(inner) || undefined,
               });
             }
 
-            const sources = mod.reasons
-              ?.map((r) => moduleFileNames.indexOf(getModuleNameByReason(r)))
-              .filter((i) => i !== -1);
+            collectEdges(mod, index);
+          }
+        }
 
-            for (const s of sources ?? []) {
-              edges.add(`${s},${index}`);
-            }
+        // chunk files are already emitted when the done hook runs, so both sizes
+        // come from the file on disk; -1 marks a size that could not be measured
+        const outputPath = stats.compilation.outputOptions.path ?? process.cwd();
+        for (const c of namedChunks.values()) {
+          // eslint-disable-next-line no-await-in-loop
+          const contents = await readFile(join(outputPath, c.fileName)).catch(() => undefined);
+          if (contents !== undefined) {
+            c.minifiedLength = contents.length;
+            // eslint-disable-next-line no-await-in-loop
+            c.compressedLength = (await compress(contents)).length;
+          } else {
+            c.minifiedLength = -1;
+            c.compressedLength = -1;
           }
         }
 
