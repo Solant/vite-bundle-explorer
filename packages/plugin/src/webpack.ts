@@ -111,6 +111,14 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
 
         function collectEdges(mod: KnownStatsModule, index: number): void {
           for (const reason of mod.reasons ?? []) {
+            // dependencies of concatenated modules are also recorded as reasons of
+            // the concatenation root, whose identifier carries the hash suffix;
+            // these duplicate reasons issued under the inner module's own identifier
+            if (reason.moduleIdentifier && CONCATENATED_MODULE_HASH.test(reason.moduleIdentifier)) {
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+
             const source = moduleFileNames.indexOf(getModuleNameByReason(reason));
             if (source !== -1) {
               edges.add(`${source},${index}`);

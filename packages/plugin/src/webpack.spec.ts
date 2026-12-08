@@ -69,6 +69,10 @@ it('should report edges of modules concatenated in production', { timeout: Infin
   function hasEdge(source: string, target: string): boolean {
     return edges.some(([from, to]) => from.endsWith(source) && to.endsWith(target));
   }
+  // the entry imports nothing else: edges from it to deeper modules would be
+  // concatenation-delegate artifacts, not real imports
+  expect(edges.filter(([from]) => from.endsWith('fixture/index.ts'))).toHaveLength(1);
+  expect(hasEdge('fixture/index.ts', 'fixture/legacy.cjs')).toBe(false);
   expect(hasEdge('fixture/index.ts', 'fixture/foo.ts')).toBe(true);
   expect(hasEdge('fixture/foo.ts', 'fixture/bar.ts')).toBe(true);
   expect(hasEdge('fixture/foo.ts', 'fixture/baz.ts')).toBe(true);
