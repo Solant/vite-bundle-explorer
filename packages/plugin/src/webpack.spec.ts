@@ -62,7 +62,9 @@ it('should report edges of modules concatenated in production', { timeout: Infin
   );
   const names = stats.moduleFileNames;
 
-  expect(stats.entryPoints).toEqual(['main.js', 'builtin.js']);
+  expect(stats.entryPoints).toHaveLength(2);
+  expect(stats.entryPoints.some((p) => p.endsWith('fixture/index.ts'))).toBe(true);
+  expect(stats.entryPoints.some((p) => p.endsWith('fixture/builtin.ts'))).toBe(true);
   const edges = stats.importGraph.edges.map(([source, target]) => [names[source], names[target]]);
   function hasEdge(source: string, target: string): boolean {
     return edges.some(([from, to]) => from.endsWith(source) && to.endsWith(target));

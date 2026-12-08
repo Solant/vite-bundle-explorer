@@ -74,7 +74,6 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
         const jsonStats = stats.toJson({
           ids: true,
           chunks: true,
-          entrypoints: true,
           modules: true,
           chunkModules: true,
           nestedModules: true,
@@ -85,9 +84,21 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
 
         const moduleFileNames: string[] = [];
         const builtInModules: number[] = [];
+        // entry points must name modules, like the vite and esbuild plugins do;
+        // the viewer matches them against module file names
+        const entryPoints: string[] = [];
         for (const mod of jsonStats.modules ?? []) {
           const name = getModuleName(mod);
-          if (name === '' || moduleFileNames.includes(name)) {
+          if (name === '') {
+            // eslint-disable-next-line no-continue
+            continue;
+          }
+
+          if ((mod.reasons ?? []).some((r) => r.type === 'entry') && !entryPoints.includes(name)) {
+            entryPoints.push(name);
+          }
+
+          if (moduleFileNames.includes(name)) {
             // eslint-disable-next-line no-continue
             continue;
           }
@@ -179,7 +190,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
         }
 
         const buildStats: BuildStats = {
-          entryPoints: Object.values(jsonStats.entrypoints ?? {}).map((e) => e.assets?.at(0)?.name ?? ''),
+          entryPoints,
           moduleFileNames,
           builtInModules,
           chunks: Array.from(namedChunks.values()),
