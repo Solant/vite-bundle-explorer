@@ -1,17 +1,16 @@
-/* eslint-disable no-console */
-import { join } from 'node:path';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { isBuiltin } from 'node:module';
 
 import { type Plugin } from 'esbuild';
-import { type BuildStats, type Chunk, getBundleOverview } from '@vite-bundle-explorer/shared';
+import type { BuildStats, Chunk } from '@vite-bundle-explorer/shared';
+
+import { consoleLogger } from './lib/logger';
+import { checkStats } from './lib/checker';
+import { writeStats } from './lib/writer';
 
 const compress = promisify(gzip);
-
-const REPORT_DIR_NAME = 'bundle-report';
 
 function upsertNodeIndex(nodes: string[], item: string): number {
   const index = nodes.indexOf(item);
@@ -41,17 +40,17 @@ interface EsbuildStatsPluginOptions {
 }
 
 export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin {
-  const emitHtml = options?.emitHtml ?? true;
-  const emitJson = options?.emitJson ?? false;
   const check = options?.check ?? true;
   const failOnWarning = options?.failOnWarning ?? false;
+
+  const logger = consoleLogger;
 
   return {
     name: 'esbuild-stats-plugin',
     setup(build) {
       const version = versionToNumber(build.esbuild.version);
       if (version === undefined) {
-        console.warn('[vite-bundle-explorer] Unknown esbuild version, compatibility unknown');
+        logger.warn('[vite-bundle-explorer] Unknown esbuild version, compatibility unknown');
       } else if (version < SUPPORTED_VERSION) {
         throw new Error('[vite-bundle-explorer] Unsupported esbuild version, version 0.9.0 or higher is required');
       }
@@ -93,7 +92,7 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
 
             const target = stats.moduleFileNames.indexOf(imp.path);
             if (target === -1) {
-              console.warn(`[vite-bundle-explorer] Could not find target for ${imp.path}`);
+              logger.warn(`[vite-bundle-explorer] Could not find target for ${imp.path}`);
             } else {
               edges.add(`${source},${target}`);
             }
@@ -138,53 +137,19 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
         }
 
         const root = process.cwd();
-        const target = join(root, options?.reportDirectoryName ?? REPORT_DIR_NAME);
-        try {
-          const stat = await fs.stat(target);
-          if (stat.isDirectory()) {
-            await fs.rm(target, { recursive: true });
-          }
-        } catch { /* empty */ }
-
-        await fs.mkdir(target);
-
-        if (emitHtml) {
-          const source = join(fileURLToPath(import.meta.url), '..', '..', 'dist-ui');
-          const names = await fs.readdir(source);
-
-          await Promise.all(
-            names.map((name) => fs.cp(join(source, name), join(target, name), { recursive: true })),
-          );
-
-          let html = await fs.readFile(join(target, 'index.html'), 'utf-8');
-          html = html.replace('%BUNDLE_STATS%', JSON.stringify(stats).replaceAll("'", "\\'"));
-          await fs.writeFile(join(target, 'index.html'), html);
-        }
-
-        if (emitJson) {
-          await fs.writeFile(join(target, 'stats.json'), JSON.stringify(stats, null, 2));
-        }
-
-        console.log(`Bundle stats saved to ${target}`);
-        if (emitHtml) {
-          console.log(`Run "npx vite-bundle-explorer ${target}" to view the stats`);
-        }
+        await writeStats(stats, {
+          reportDirectoryName: options?.reportDirectoryName,
+          root,
+          emitHtml: options?.emitHtml,
+          emitJson: options?.emitJson,
+          logger,
+        });
 
         if (check) {
-          const report = getBundleOverview(stats);
-          if (report.duplicatedDependencies.length > 0) {
-            console.warn('Output bundle has duplicated dependencies');
-            for (const dep of report.duplicatedDependencies) {
-              console.warn(`- ${dep.name} has ${dep.count} different versions`);
-            }
-          }
-
-          if (failOnWarning && report.hasWarnings) {
-            throw new Error(
-              // eslint-disable-next-line vue/max-len
-              '[plugin esbuild-stats-plugin] Cancelling build due to failOnWarning option. Check [plugin esbuild-stats-plugin] warnings for more details.',
-            );
-          }
+          checkStats(stats, {
+            logger,
+            failOnWarning,
+          });
         }
       });
     },

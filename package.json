@@ -48,6 +48,10 @@
     "./plugin/esbuild": {
       "types": "./dist-plugin/esbuild.d.mts",
       "import": "./dist-plugin/esbuild.mjs"
+    },
+    "./plugin/webpack": {
+      "types": "./dist-plugin/webpack.d.mts",
+      "import": "./dist-plugin/webpack.mjs"
     }
   },
   "files": [
@@ -58,13 +62,17 @@
   ],
   "peerDependencies": {
     "vite": "^7.0.0 || ^8.0.0",
-    "esbuild": ">=0.9.0"
+    "esbuild": ">=0.9.0",
+    "webpack": ">=5.0.0"
   },
   "peerDependenciesMeta": {
     "vite": {
       "optional": true
     },
     "esbuild": {
+      "optional": true
+    },
+    "webpack": {
       "optional": true
     }
   },

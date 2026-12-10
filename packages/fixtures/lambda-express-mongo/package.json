@@ -9,7 +9,7 @@
     "dev": "node server.js",
     "build": "tsdown && node esbuild.config.js && webpack",
     "build:esbuild": "node esbuild.config.js",
-    "build:webpack": "node webpack.config.js"
+    "build:webpack": "webpack"
   },
   "dependencies": {
     "express": "^4.21.2",

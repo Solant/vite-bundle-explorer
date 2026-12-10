@@ -184,6 +184,9 @@ importers:
       vite:
         specifier: ^7.0.0 || ^8.0.0
         version: 8.3.7(@types/node@24.0.13)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      webpack:
+        specifier: '>=5.0.0'
+        version: 5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.32)(webpack-cli@7.3.1)
     devDependencies:
       '@changesets/changelog-github':
         specifier: ^1.0.1
@@ -274,6 +277,9 @@ importers:
       vitest:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@24.0.13)(vite@8.3.7(@types/node@24.0.13)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      webpack:
+        specifier: ^5.113.0
+        version: 5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.32)(webpack-cli@7.3.1)
 
   packages/shared:
     devDependencies:
@@ -2003,6 +2009,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:

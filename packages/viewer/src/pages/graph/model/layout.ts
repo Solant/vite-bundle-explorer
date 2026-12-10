@@ -135,6 +135,13 @@ export function computeLayout(
     }
   }
 
+  // stats whose entry points name no module leave the queue empty; seed the
+  // first module so the traversal still reaches every node
+  if (queue.length === 0) {
+    enqueued[0] = 1;
+    queue.push(0);
+  }
+
   let head = 0;
   let candidate = 0;
   while (head < queue.length) {

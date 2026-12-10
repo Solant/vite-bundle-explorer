@@ -18,6 +18,10 @@
     "./esbuild": {
       "import": "./dist/esbuild.mjs",
       "types": "./dist/esbuild.d.mts"
+    },
+    "./webpack": {
+      "import": "./dist/webpack.mjs",
+      "types": "./dist/webpack.d.mts"
     }
   },
   "keywords": [],
@@ -35,6 +39,7 @@
     "tsdown": "^0.23.7",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "webpack": "^5.113.0"
   }
 }
