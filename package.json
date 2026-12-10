@@ -62,13 +62,17 @@
   ],
   "peerDependencies": {
     "vite": "^7.0.0 || ^8.0.0",
-    "esbuild": ">=0.9.0"
+    "esbuild": ">=0.9.0",
+    "webpack": ">=5.0.0"
   },
   "peerDependenciesMeta": {
     "vite": {
       "optional": true
     },
     "esbuild": {
+      "optional": true
+    },
+    "webpack": {
       "optional": true
     }
   },

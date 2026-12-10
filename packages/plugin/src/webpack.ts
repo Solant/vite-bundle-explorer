@@ -18,8 +18,8 @@ const SYNTHETIC_MODULE_TYPES = ['runtime'];
 // webpack appends the concatenation key to identifiers of concatenated module roots,
 // e.g. "javascript/esm|/abs/src/index.js|e29b503923a1b313fff2c8cb433f963c"
 const CONCATENATED_MODULE_HASH = /\|[0-9a-f]{32}$/;
-// node builtins externalized by webpack, e.g. external node-commonjs "node:fs"
-const EXTERNAL_MODULE_NAME = /^external node-commonjs "(.+)"$/;
+// external modules, e.g. external node-commonjs "node:fs" or external var "React"
+const EXTERNAL_MODULE_NAME = /^external [a-z0-9-]+ "(.+)"$/;
 
 function isVirtualModule(mod: KnownStatsModule): boolean {
   return mod.identifier?.startsWith(SYNTHETIC_MODULE_PREFIX) || SYNTHETIC_MODULE_TYPES.includes(mod.moduleType ?? '');
@@ -65,6 +65,7 @@ interface WebpackStatsPluginOptions {
 
 export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginInstance {
   const logger = consoleLogger;
+  const check = options?.check ?? true;
 
   return {
     apply(compiler): void {
@@ -219,7 +220,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
           logger,
         });
 
-        if (options?.check) {
+        if (check) {
           checkStats(buildStats, {
             logger,
             failOnWarning: options?.failOnWarning,

@@ -21,7 +21,7 @@ export function checkStats(stats: BuildStats, options: CheckStatsOptions) {
   if (failOnWarning && report.hasWarnings) {
     throw new Error(
       // eslint-disable-next-line vue/max-len
-      '[plugin esbuild-stats-plugin] Cancelling build due to failOnWarning option. Check [plugin esbuild-stats-plugin] warnings for more details.',
+      '[vite-bundle-explorer] Cancelling build due to failOnWarning option. Check [vite-bundle-explorer] warnings for more details.',
     );
   }
 }
