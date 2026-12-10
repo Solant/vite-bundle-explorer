@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+### Minor Changes
+
+- [#39](https://github.com/Solant/vite-bundle-explorer/pull/39) [`955a28d`](https://github.com/Solant/vite-bundle-explorer/commit/955a28d4092895d40a3a0dae40bbac73d186151c) Thanks [@Solant](https://github.com/Solant)! - add webpack 5 support
+
 ## 1.1.0
 
 ### Minor Changes
