@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  computed,
   ref, shallowRef,
 } from 'vue';
 
@@ -10,6 +11,7 @@ import {
 } from '@/shared/ui';
 import { TreeMapPage } from '@/pages/treemap';
 import { GraphPage } from '@/pages/graph';
+import { createMicroRouter } from '@/shared/lib/micro-router';
 
 const stats = shallowRef<BuildStats>();
 
@@ -25,7 +27,20 @@ const views = [
     icon: 'i-mdi:graph',
   },
 ];
-const currentView = ref(views[0].key);
+const router = createMicroRouter({
+  initial: {
+    view: views[0].key,
+    options: {},
+  },
+});
+const currentView = computed({
+  get() {
+    return router.view.value;
+  },
+  set(value) {
+    router.view.value = value;
+  },
+});
 
 const selectorVisible = ref(false);
 const selectorValue = ref<string | undefined>();
@@ -82,7 +97,7 @@ function fetchStats() {
 
     <template v-if="stats != null">
       <TreeMapPage v-if="currentView === 'treemap'" :stats />
-      <GraphPage v-if="currentView === 'graph'" :stats />
+      <GraphPage v-if="currentView === 'graph'" :stats :options="router.options.value" />
     </template>
   </div>
 

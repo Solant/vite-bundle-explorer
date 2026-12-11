@@ -6,13 +6,14 @@ import SplitLayout from '@/shared/layouts/SplitLayout.vue';
 
 import GraphView from './GraphView.vue';
 import GraphViewOptions from './GraphViewOptions.vue';
-import { optionsFactory } from '../model/graph';
+import { optionsFactory, type GraphOptions } from '../model/graph';
 
 const props = defineProps<{
   stats: BuildStats;
+  options: Record<string, unknown>;
 }>();
 
-const options = ref(optionsFactory(props.stats));
+const options = ref(optionsFactory(props.stats, props.options as unknown as GraphOptions));
 </script>
 
 <template>
