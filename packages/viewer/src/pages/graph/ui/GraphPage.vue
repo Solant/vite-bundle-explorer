@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 import type { BuildStats } from '@/entities/bundle-stats';
 import SplitLayout from '@/shared/layouts/SplitLayout.vue';
@@ -14,6 +14,9 @@ const props = defineProps<{
 }>();
 
 const options = ref(optionsFactory(props.stats, props.options as unknown as GraphOptions));
+watch([() => props.options, () => props.stats], ([newOptions, newStats]) => {
+  options.value = optionsFactory(newStats, newOptions as unknown as GraphOptions);
+});
 </script>
 
 <template>
