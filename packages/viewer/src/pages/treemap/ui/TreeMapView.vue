@@ -19,6 +19,7 @@ import {
   getModuleSize,
   isDependency,
 } from '@/entities/bundle-stats';
+import { useMicroRouter } from '@/shared/lib/micro-router';
 
 import { getPath } from '../model/path.ts';
 import { dfs, type TreeMapChartNode } from '../model/tree-map';
@@ -28,11 +29,8 @@ defineOptions({
   inheritAttrs: false,
 });
 const props = defineProps<{ stats: BuildStats }>();
-const emit = defineEmits<{
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  updateView: [view: string, options: Record<any, any>];
-}>();
 const options = defineModel<TreeMapOptions>('options', { required: true });
+const microRouter = useMicroRouter();
 
 const isDark = useDark();
 
@@ -86,7 +84,8 @@ function printPath() {
   const hiddenModules = props.stats.moduleFileNames
     .map((_, index) => index)
     .filter((index) => !path.includes(index));
-  emit('updateView', 'graph', { hiddenModules });
+
+  microRouter.changeView('graph', { hiddenModules });
 }
 
 const main = useTemplateRef('main');

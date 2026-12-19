@@ -5,17 +5,16 @@ import { type BuildStats, getModuleSize } from '@/entities/bundle-stats';
 import { BaseButton, BaseContextMenu, OptionGroup } from '@/shared/ui';
 import { dfs, sort } from '@/shared/graph';
 import { getPath } from '@/pages/treemap/model/path';
+import { useMicroRouter } from '@/shared/lib/micro-router';
 
 import Tree from './Tree.vue';
 import { getModuleTree, type ModuleTreeNode } from '../model/module-tree';
 
 const props = defineProps<{ stats: BuildStats; modules: 'bundled' | 'all' }>();
 
-const emit = defineEmits<{
-  updateView: [view: string, options: Record<string, unknown>];
-}>();
-
 const options = defineModel<T>('options', { required: true });
+
+const microRouter = useMicroRouter();
 
 function toggle(modules: number[], flag: boolean) {
   if (!flag) {
@@ -193,7 +192,8 @@ function printPath() {
   const hiddenModules = props.stats.moduleFileNames
     .map((_, index) => index)
     .filter((index) => !path.includes(index));
-  emit('updateView', 'graph', { hiddenModules });
+
+  microRouter.changeView('graph', { hiddenModules });
 }
 </script>
 

@@ -13,8 +13,8 @@ export interface GraphOptions {
   hiddenModules: number[];
 }
 
-export function optionsFactory(buildStats: BuildStats): GraphOptions {
-  const hiddenModules = buildStats.moduleFileNames.reduce((acc, name, index) => {
+export function optionsFactory(buildStats: BuildStats, options: GraphOptions): GraphOptions {
+  const hiddenModules = options.hiddenModules ?? buildStats.moduleFileNames.reduce((acc, name, index) => {
     if (isDependency(name) || isVirtual(name, buildStats)) {
       acc.push(index);
     }

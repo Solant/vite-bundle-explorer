@@ -12,10 +12,6 @@ import type { TreeMapOptions } from '../model/options.ts';
 
 defineProps<{ stats: BuildStats }>();
 
-const emit = defineEmits<{
-  updateView: [view: string, options: unknown];
-}>();
-
 const model = defineModel<TreeMapOptions>({ required: true });
 
 const compact = computed({
@@ -26,10 +22,6 @@ const compact = computed({
 });
 
 const metric = useModelProxy(model, 'metric');
-
-function updateView(view: string, options: unknown) {
-  emit('updateView', view, options);
-}
 </script>
 
 <template>
@@ -53,7 +45,6 @@ function updateView(view: string, options: unknown) {
       v-model:options="model"
       :stats
       modules="bundled"
-      @update-view="updateView"
     />
   </div>
 </template>
