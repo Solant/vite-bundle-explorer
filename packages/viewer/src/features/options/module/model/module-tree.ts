@@ -46,6 +46,24 @@ const EXTENSIONS: Record<string, string> = {
   html: 'i-vscode-icons:file-type-html',
 };
 
+function assertNever(value: never): never {
+  throw new Error(`Unexpected value: ${value}`);
+}
+
+function getBundlerIcon(stats: BuildStats): string {
+  const { bundler } = stats;
+  switch (bundler) {
+    case 'vite':
+      return 'i-vscode-icons:file-type-vite';
+    case 'webpack':
+      return 'i-vscode-icons:file-type-webpack';
+    case 'esbuild':
+      return 'i-vscode-icons:file-type-esbuild';
+    default:
+      return assertNever(bundler);
+  }
+}
+
 export function getModuleIcons(node: ModuleTreeNode, stats: BuildStats) {
   const result: string[] = [];
   const { fileName } = node;
@@ -54,7 +72,7 @@ export function getModuleIcons(node: ModuleTreeNode, stats: BuildStats) {
   }
 
   if (isVirtual(fileName, stats)) {
-    result.push('i-vscode-icons:file-type-vite');
+    result.push(getBundlerIcon(stats));
     return result;
   }
 
