@@ -36,7 +36,13 @@ export function statsPlugin(options?: StatsPluginOptions) {
 
   const edges = new Set<string>();
   const stats: BuildStats = {
-    entryPoints: [], chunks: [], importGraph: { edges: [] }, moduleFileNames: [], builtInModules: [],
+    bundler: 'vite',
+    pluginApi: 'rollup',
+    entryPoints: [],
+    chunks: [],
+    importGraph: { edges: [] },
+    moduleFileNames: [],
+    builtInModules: [],
   };
 
   const plugin: Plugin = {

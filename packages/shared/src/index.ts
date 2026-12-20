@@ -11,7 +11,12 @@ export interface Chunk {
   compressedLength: number;
 }
 
+export type Bundler = 'vite' | 'esbuild' | 'webpack';
+export type PluginApi = 'rollup' | 'esbuild' | 'webpack';
+
 export interface BuildStats {
+  bundler: Bundler;
+  pluginApi: PluginApi;
   entryPoints: string[];
   moduleFileNames: string[];
   builtInModules: number[];

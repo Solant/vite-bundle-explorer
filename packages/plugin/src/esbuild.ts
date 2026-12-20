@@ -66,6 +66,8 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
 
         const root = process.cwd();
         const stats: BuildStats = {
+          bundler: 'esbuild',
+          pluginApi: 'esbuild',
           chunks: [],
           entryPoints: [],
           moduleFileNames: Object.keys(metafile.inputs)

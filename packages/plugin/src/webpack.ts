@@ -201,6 +201,8 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
         }
 
         const buildStats: BuildStats = {
+          bundler: 'webpack',
+          pluginApi: 'webpack',
           entryPoints,
           moduleFileNames,
           builtInModules,
