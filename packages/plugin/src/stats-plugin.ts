@@ -8,6 +8,7 @@ import { type BuildStats, type Chunk } from '@vite-bundle-explorer/shared';
 import { writeStats } from './lib/writer';
 import { checkStats } from './lib/checker';
 import type { Logger } from './lib/logger';
+import { toRelativeModulePath } from './lib/module-path';
 
 const compress = promisify(gzip);
 
@@ -30,22 +31,8 @@ export function statsPlugin(options?: StatsPluginOptions) {
   const check = options?.check ?? true;
 
   const root = process.cwd();
-  const outDir: string = '';
   let enabled = options?.enabled ?? true;
   const reportCompressed = true;
-
-  function truncatePath(filePath: string) {
-    let index = 0;
-    const normalizedPath = filePath.replaceAll('\u0000', '');
-
-    if (outDir && normalizedPath.startsWith(outDir)) {
-      index = outDir.length;
-    } else if (root && normalizedPath.startsWith(root)) {
-      index = root.length;
-    }
-
-    return index > 0 ? normalizedPath.substring(index + 1) : normalizedPath;
-  }
 
   const edges = new Set<string>();
   const stats: BuildStats = {
@@ -72,7 +59,7 @@ export function statsPlugin(options?: StatsPluginOptions) {
         }
 
         if (stats.entryPoints.length === 0) {
-          stats.entryPoints.push(truncatePath(importer));
+          stats.entryPoints.push(toRelativeModulePath(root, importer));
         }
 
         const result = await this.resolve(source, importer, { ...resolveOptions, skipSelf: true });
@@ -80,9 +67,13 @@ export function statsPlugin(options?: StatsPluginOptions) {
           return;
         }
 
-        const parent = upsertNodeIndex(stats.moduleFileNames, truncatePath(importer));
-        const child = upsertNodeIndex(stats.moduleFileNames, truncatePath(result.id));
-        if (isBuiltin(truncatePath(result.id)) && !stats.builtInModules.includes(child)) {
+        const parent = upsertNodeIndex(
+          stats.moduleFileNames,
+          toRelativeModulePath(root, importer),
+        );
+        const childName = toRelativeModulePath(root, result.id);
+        const child = upsertNodeIndex(stats.moduleFileNames, childName);
+        if (isBuiltin(childName) && !stats.builtInModules.includes(child)) {
           stats.builtInModules.push(child);
         }
         edges.add(`${parent},${child}`);
@@ -109,7 +100,7 @@ export function statsPlugin(options?: StatsPluginOptions) {
           stats.chunks.push(currentChunk);
 
           for (const [moduleName, mod] of Object.entries(chunk.modules)) {
-            const fileName = truncatePath(moduleName);
+            const fileName = toRelativeModulePath(root, moduleName);
             currentChunk.modules.push({
               fileNameIndex: upsertNodeIndex(stats.moduleFileNames, fileName),
               renderedLength: mod.renderedLength,

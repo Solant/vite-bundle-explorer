@@ -39,6 +39,7 @@ it('should report edges of modules concatenated in production', { timeout: Infin
     entry: {
       main: './fixture/index.ts',
       builtin: './fixture/builtin.ts',
+      sibling: './fixture/sibling.ts',
     },
     mode: 'production',
     // externalizes node builtins as external node-commonjs "<name>" modules
@@ -61,17 +62,21 @@ it('should report edges of modules concatenated in production', { timeout: Infin
     await readFile(`${reportDirectoryName}/stats.json`, 'utf8'),
   );
   const names = stats.moduleFileNames;
+  // module names are unified across bundlers to paths relative to the project root
+  expect(names.filter((n) => n.startsWith('/'))).toHaveLength(0);
+  expect(names).toContain('../shared/src/index.ts');
 
-  expect(stats.entryPoints).toHaveLength(2);
-  expect(stats.entryPoints.some((p) => p.endsWith('fixture/index.ts'))).toBe(true);
-  expect(stats.entryPoints.some((p) => p.endsWith('fixture/builtin.ts'))).toBe(true);
+  expect(stats.entryPoints).toHaveLength(3);
+  expect(stats.entryPoints).toContain('fixture/index.ts');
+  expect(stats.entryPoints).toContain('fixture/builtin.ts');
+  expect(stats.entryPoints).toContain('fixture/sibling.ts');
   const edges = stats.importGraph.edges.map(([source, target]) => [names[source], names[target]]);
   function hasEdge(source: string, target: string): boolean {
     return edges.some(([from, to]) => from.endsWith(source) && to.endsWith(target));
   }
   // the entry imports nothing else: edges from it to deeper modules would be
   // concatenation-delegate artifacts, not real imports
-  expect(edges.filter(([from]) => from.endsWith('fixture/index.ts'))).toHaveLength(1);
+  expect(edges.filter(([from]) => from === 'fixture/index.ts')).toHaveLength(1);
   expect(hasEdge('fixture/index.ts', 'fixture/legacy.cjs')).toBe(false);
   expect(hasEdge('fixture/index.ts', 'fixture/foo.ts')).toBe(true);
   expect(hasEdge('fixture/foo.ts', 'fixture/bar.ts')).toBe(true);

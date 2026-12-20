@@ -10,6 +10,7 @@ import type { KnownStatsModule, StatsModuleReason, WebpackPluginInstance } from 
 import { consoleLogger } from './lib/logger';
 import { writeStats } from './lib/writer';
 import { checkStats } from './lib/checker';
+import { toRelativeModulePath } from './lib/module-path';
 
 const compress = promisify(gzip);
 
@@ -32,7 +33,7 @@ function stripConcatenatedModuleHash(name: string): string {
   return name.replace(CONCATENATED_MODULE_HASH, '');
 }
 
-function getModuleName(mod: KnownStatsModule): string {
+function getModuleName(mod: KnownStatsModule, root: string): string {
   const { identifier, moduleType } = mod;
   if (!identifier || !moduleType) return '';
 
@@ -41,10 +42,10 @@ function getModuleName(mod: KnownStatsModule): string {
     ? identifier.slice(moduleType.length + 1)
     : identifier;
   const external = EXTERNAL_MODULE_NAME.exec(name);
-  return external ? external[1] : stripConcatenatedModuleHash(name);
+  return toRelativeModulePath(root, external ? external[1] : stripConcatenatedModuleHash(name));
 }
 
-function getModuleNameByReason(reason: StatsModuleReason): string {
+function getModuleNameByReason(reason: StatsModuleReason, root: string): string {
   const identifier = reason.moduleIdentifier;
   if (!identifier) return '';
 
@@ -52,7 +53,7 @@ function getModuleNameByReason(reason: StatsModuleReason): string {
   // module-type segment, so strip only the leading segment when present
   const separatorIndex = identifier.indexOf('|');
   const name = separatorIndex === -1 ? identifier : identifier.slice(separatorIndex + 1);
-  return stripConcatenatedModuleHash(name);
+  return toRelativeModulePath(root, stripConcatenatedModuleHash(name));
 }
 
 interface WebpackStatsPluginOptions {
@@ -80,6 +81,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
           nestedModules: true,
           reasons: true,
         });
+        const root = process.cwd();
 
         const edges = new Set<string>();
 
@@ -89,7 +91,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
         // the viewer matches them against module file names
         const entryPoints: string[] = [];
         for (const mod of jsonStats.modules ?? []) {
-          const name = getModuleName(mod);
+          const name = getModuleName(mod, root);
           if (name === '') {
             // eslint-disable-next-line no-continue
             continue;
@@ -120,7 +122,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
               continue;
             }
 
-            const source = moduleFileNames.indexOf(getModuleNameByReason(reason));
+            const source = moduleFileNames.indexOf(getModuleNameByReason(reason, root));
             if (source !== -1) {
               edges.add(`${source},${index}`);
             }
@@ -129,7 +131,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
           // modules concatenated into `mod` (reported as "src/index.js + 42 modules")
           // carry their own reasons; their edges are only reachable through this list
           for (const inner of mod.modules ?? []) {
-            const innerIndex = moduleFileNames.indexOf(getModuleName(inner));
+            const innerIndex = moduleFileNames.indexOf(getModuleName(inner, root));
             if (innerIndex !== -1) {
               collectEdges(inner, innerIndex);
             }
@@ -153,7 +155,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
           namedChunks.set(chunkId, c);
 
           for (const mod of chunk.modules ?? []) {
-            const index = moduleFileNames.indexOf(getModuleName(mod));
+            const index = moduleFileNames.indexOf(getModuleName(mod, root));
             if (index === -1) {
               // eslint-disable-next-line no-continue
               continue;
@@ -165,7 +167,7 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
             const nested = mod.modules;
             const listed = nested && nested.length > 0 ? nested : [mod];
             for (const inner of listed) {
-              const innerIndex = moduleFileNames.indexOf(getModuleName(inner));
+              const innerIndex = moduleFileNames.indexOf(getModuleName(inner, root));
               if (innerIndex === -1) {
                 // eslint-disable-next-line no-continue
                 continue;
@@ -211,7 +213,6 @@ export function statsPlugin(options?: WebpackStatsPluginOptions): WebpackPluginI
           },
         };
 
-        const root = process.cwd();
         await writeStats(buildStats, {
           reportDirectoryName: options?.reportDirectoryName,
           root,
