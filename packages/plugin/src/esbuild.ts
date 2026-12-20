@@ -9,6 +9,7 @@ import type { BuildStats, Chunk } from '@vite-bundle-explorer/shared';
 import { consoleLogger } from './lib/logger';
 import { checkStats } from './lib/checker';
 import { writeStats } from './lib/writer';
+import { toRelativeModulePath } from './lib/module-path';
 
 const compress = promisify(gzip);
 
@@ -63,10 +64,12 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
           throw new Error('metafile is undefined');
         }
 
+        const root = process.cwd();
         const stats: BuildStats = {
           chunks: [],
           entryPoints: [],
-          moduleFileNames: Object.keys(metafile.inputs),
+          moduleFileNames: Object.keys(metafile.inputs)
+            .map((input) => toRelativeModulePath(root, input)),
           builtInModules: [],
           importGraph: {
             edges: [],
@@ -75,12 +78,15 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
         const edges = new Set<string>();
 
         for (const [path, { imports }] of Object.entries(metafile.inputs)) {
-          const source = stats.moduleFileNames.indexOf(path);
+          const source = stats.moduleFileNames.indexOf(toRelativeModulePath(root, path));
           for (const imp of imports) {
             // external imports are not part of the bundle, only node builtins are tracked
             if (imp.external) {
               if (isBuiltin(imp.path)) {
-                const target = upsertNodeIndex(stats.moduleFileNames, imp.path);
+                const target = upsertNodeIndex(
+                  stats.moduleFileNames,
+                  toRelativeModulePath(root, imp.path),
+                );
                 if (!stats.builtInModules.includes(target)) {
                   stats.builtInModules.push(target);
                 }
@@ -90,7 +96,7 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
               continue;
             }
 
-            const target = stats.moduleFileNames.indexOf(imp.path);
+            const target = stats.moduleFileNames.indexOf(toRelativeModulePath(root, imp.path));
             if (target === -1) {
               logger.warn(`[vite-bundle-explorer] Could not find target for ${imp.path}`);
             } else {
@@ -110,8 +116,11 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
             continue;
           }
 
-          if (output.entryPoint !== undefined && !stats.entryPoints.includes(output.entryPoint)) {
-            stats.entryPoints.push(output.entryPoint);
+          const entryPoint = output.entryPoint === undefined
+            ? undefined
+            : toRelativeModulePath(root, output.entryPoint);
+          if (entryPoint !== undefined && !stats.entryPoints.includes(entryPoint)) {
+            stats.entryPoints.push(entryPoint);
           }
 
           const chunk: Chunk = {
@@ -119,7 +128,7 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
             minifiedLength: output.bytes,
             compressedLength: -1,
             modules: Object.entries(output.inputs).map(([input, { bytesInOutput }]) => ({
-              fileNameIndex: stats.moduleFileNames.indexOf(input),
+              fileNameIndex: stats.moduleFileNames.indexOf(toRelativeModulePath(root, input)),
               renderedLength: bytesInOutput,
             })),
           };
@@ -136,7 +145,6 @@ export function esbuildStatsPlugin(options?: EsbuildStatsPluginOptions): Plugin 
           stats.chunks.push(chunk);
         }
 
-        const root = process.cwd();
         await writeStats(stats, {
           reportDirectoryName: options?.reportDirectoryName,
           root,
