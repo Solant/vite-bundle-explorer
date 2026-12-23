@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+### Minor Changes
+
+- [#43](https://github.com/Solant/vite-bundle-explorer/pull/43) [`17a93c5`](https://github.com/Solant/vite-bundle-explorer/commit/17a93c5fd6da8fd9227546ddf0cd530ec5e04767) Thanks [@Solant](https://github.com/Solant)! - expand single-child module tree nodes recursively
+
+- [#39](https://github.com/Solant/vite-bundle-explorer/pull/39) [`955a28d`](https://github.com/Solant/vite-bundle-explorer/commit/955a28d4092895d40a3a0dae40bbac73d186151c) Thanks [@Solant](https://github.com/Solant)! - add webpack 5 support
+
+### Patch Changes
+
+- [#42](https://github.com/Solant/vite-bundle-explorer/pull/42) [`b7eee0a`](https://github.com/Solant/vite-bundle-explorer/commit/b7eee0a2b17764bfa03c3bbe92908c74b7950d0c) Thanks [@Solant](https://github.com/Solant)! - normalize module names reported by all bundler plugins to paths relative to the project root
+
+- [#41](https://github.com/Solant/vite-bundle-explorer/pull/41) [`1232349`](https://github.com/Solant/vite-bundle-explorer/commit/12323490fe146528884fab2ad0609b48b7b1148a) Thanks [@Solant](https://github.com/Solant)! - fix "show import path" action
+
 ## 1.1.0
 
 ### Minor Changes
