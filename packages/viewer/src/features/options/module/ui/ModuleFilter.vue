@@ -195,6 +195,22 @@ function printPath() {
 
   microRouter.changeView('graph', { hiddenModules });
 }
+
+function toggleTreeNode(node: ModuleTreeNode) {
+  const collapsed = !node.collapsed;
+
+  if (collapsed === true) {
+    // eslint-disable-next-line no-param-reassign
+    node.collapsed = collapsed;
+    return;
+  }
+
+  // recursively toggle nodes with a single child
+  dfs([node], (n) => {
+    // eslint-disable-next-line no-param-reassign
+    n.collapsed = collapsed;
+  }, 0, (n) => (n.children?.length ?? Infinity) > 1);
+}
 </script>
 
 <template>
@@ -220,7 +236,7 @@ function printPath() {
 
     <Tree
       :data="tree"
-      @toggle="$event.collapsed = !$event.collapsed"
+      @toggle="toggleTreeNode"
       @toggle-visibility="toggleVisibility"
       @context-menu="onContextMenu"
     />
